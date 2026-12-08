@@ -1155,7 +1155,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UtxoDto"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UtxoDto"
+                  }
                 }
               }
             }
@@ -1349,7 +1352,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RedeemerEvalDto"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RedeemerEvalDto"
+                  }
                 }
               }
             }
@@ -7237,7 +7243,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PoolDto"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PoolDto"
+                  }
                 }
               }
             }

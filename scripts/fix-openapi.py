@@ -43,6 +43,12 @@ or mis-reads a few parts of it:
    (``btcGetLatestBlock``, ``solSubmit``, ``midnightSubmit``,
    ``evmFees``), and the Cardano governance DRep search routes get a
    ``Governance`` name. The script fails if a name is still not unique.
+
+7. Three list routes declare a single object but answer with an array:
+   ``GET /api/pools`` (``PoolDto``), ``POST /api/transactions/evaluate``
+   (``RedeemerEvalDto``, "one entry per redeemer") and
+   ``POST /api/transactions/utxos`` (``UtxoDto``, one per requested
+   reference). Their success schemas become arrays.
 """
 
 from __future__ import annotations
@@ -183,6 +189,28 @@ def rename_operations(doc: dict) -> int:
     return renamed
 
 
+# (method, path) whose 200 schema is one item of the array the route returns.
+ARRAY_RESPONSES = [
+    ("get", "/api/pools"),
+    ("post", "/api/transactions/evaluate"),
+    ("post", "/api/transactions/utxos"),
+]
+
+
+def fix_array_responses(doc: dict) -> int:
+    count = 0
+    for method, path in ARRAY_RESPONSES:
+        try:
+            media = doc["paths"][path][method]["responses"]["200"]["content"]["application/json"]
+        except KeyError:
+            fail(f"{method.upper()} {path} has no JSON 200 response")
+        schema = media["schema"]
+        if schema.get("type") != "array":
+            media["schema"] = {"type": "array", "items": schema}
+            count += 1
+    return count
+
+
 def merge_tags(doc: dict) -> int:
     merged: dict[str, dict] = {}
     duplicates = 0
@@ -212,6 +240,7 @@ def main() -> None:
         "*/* success bodies": fix_success_media(doc),
         "error responses": fix_error_responses(doc),
         "renamed operations": rename_operations(doc),
+        "array responses": fix_array_responses(doc),
     }
     doc.setdefault("components", {}).setdefault("schemas", {})["ErrorResponse"] = NEXUS_ERROR
 
