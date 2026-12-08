@@ -98,6 +98,8 @@ These were seen against the live API in December 2026:
   action answers an undocumented 404.
 - Committee members' hot key hashes do not say whether they are keys or scripts.
 - The proposal votes list has the latest vote per voter only.
+- Submit sends back the bare transaction hash under `Content-Type: application/json`, not a
+  JSON string. ``Nexus`` quotes it for you, so `.ok.body.json` works.
 - A concluded proposal's status comes without the epoch it reached it.
 - There is no treasury route and no KES period route.
 - Preview has not been tested live.

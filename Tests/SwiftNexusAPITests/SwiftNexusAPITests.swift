@@ -1,4 +1,5 @@
 import Foundation
+import OpenAPIRuntime
 import Testing
 @testable import SwiftNexusAPI
 
@@ -81,5 +82,28 @@ struct DecodingTests {
     func chainPrefixes() async throws {
         let (api, _) = try mockClient(["btcGetLatestBlock": (200, "{}")])
         _ = try await api.client.btcGetLatestBlock()
+    }
+
+    static let txId = "cc910bb4827866a0c0e0a60a6eb5911357d2c76b5e1ca0a922b9828da5a31019"
+
+    @Test("A bare transaction ID from submit decodes as a string")
+    func submitBareId() async throws {
+        let (api, _) = try mockClient(["submitTransaction": (200, Self.txId)])
+        let response = try await api.client.submitTransaction(body: .applicationCbor(HTTPBody([0x84])))
+        #expect(try response.ok.body.json == Self.txId)
+    }
+
+    @Test("A quoted transaction ID from submit is left as it is")
+    func submitQuotedId() async throws {
+        let (api, _) = try mockClient(["submitTransaction": (200, "\"\(Self.txId)\"\n")])
+        let response = try await api.client.submitTransaction(body: .applicationCbor(HTTPBody([0x84])))
+        #expect(try response.ok.body.json == Self.txId)
+    }
+
+    @Test("A submit error still decodes as ErrorResponse")
+    func submitError() async throws {
+        let (api, _) = try mockClient(["submitTransaction": (400, #"{"error":"Bad request","status":400}"#)])
+        let response = try await api.client.submitTransaction(body: .applicationCbor(HTTPBody([0x84])))
+        #expect(try response.badRequest.body.json.status == 400)
     }
 }

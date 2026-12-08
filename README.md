@@ -193,7 +193,8 @@ These were seen against the live API in December 2026:
 - There is no treasury route and no KES period route.
 - Only mainnet and preprod are covered by the live tests. Preview has not been tested.
 - Operations on other chains, market data, the transaction builder and IPFS are generated but have no tests that call them. The only check is that the other chains' operation names have their chain prefix.
-- Submit and evaluate are not covered by the live tests, because they need a real transaction.
+- Submit sends back the bare transaction hash, not the JSON string the spec declares, under `Content-Type: application/json`. `Nexus` adds a middleware that quotes it, so `.ok.body.json` works. A `Client` you build yourself needs `SubmitResponseMiddleware` too, or the call fails after the transaction was already submitted.
+- Submit and evaluate are not covered by the live tests, because they need a real transaction. Submit was checked by hand on preprod in December 2026.
 
 ## License
 

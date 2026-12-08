@@ -63,6 +63,49 @@ extension AuthenticationMiddleware: ClientMiddleware {
     }
 }
 
+/// A client middleware that makes the transaction-submit answer valid JSON.
+///
+/// `POST /api/transactions/submit` declares a JSON string, but Nexus answers with the
+/// bare transaction ID (no quotes) under `Content-Type: application/json`. The
+/// generated client then fails with "not valid JSON" even though the transaction
+/// was submitted. This middleware quotes a bare success body. A body that is
+/// already a JSON string is passed through unchanged.
+///
+/// ``Nexus`` adds it for you. Add it yourself only when you build a `Client` directly.
+public struct SubmitResponseMiddleware: Sendable {
+    /// The operations whose success body is a bare string sent as JSON.
+    static let operations: Set<String> = ["submitTransaction"]
+    /// The largest body this middleware reads. A transaction ID is 64 characters.
+    static let maxBodyBytes = 64 * 1024
+
+    public init() {}
+}
+
+extension SubmitResponseMiddleware: ClientMiddleware {
+    public func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String,
+        next: (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, responseBody) = try await next(request, body, baseURL)
+        guard Self.operations.contains(operationID),
+              response.status.kind == .successful,
+              let responseBody
+        else { return (response, responseBody) }
+
+        let text = try await String(collecting: responseBody, upTo: Self.maxBodyBytes)
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.hasPrefix("\"") else { return (response, HTTPBody(text)) }
+
+        let quoted = String(decoding: try JSONEncoder().encode(trimmed), as: UTF8.self)
+        var fixed = response
+        fixed.headerFields[.contentLength] = nil
+        return (fixed, HTTPBody(quoted))
+    }
+}
+
 /// A configured Nexus API client.
 ///
 /// `Nexus` wires together a network, an API key and the generated OpenAPI `Client`.
@@ -130,7 +173,7 @@ public struct Nexus: Sendable {
         self.client = client ?? Client(
             serverURL: serverURL,
             transport: URLSessionTransport(),
-            middlewares: [AuthenticationMiddleware(apiKey: self.apiKey)]
+            middlewares: [AuthenticationMiddleware(apiKey: self.apiKey), SubmitResponseMiddleware()]
         )
     }
 }

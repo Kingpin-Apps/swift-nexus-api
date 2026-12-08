@@ -48,7 +48,7 @@ func mockClient(_ responses: [String: (Int, String)], apiKey: String = "nxs_test
     let client = Client(
         serverURL: try Network.preprod.url(),
         transport: transport,
-        middlewares: [AuthenticationMiddleware(apiKey: apiKey)]
+        middlewares: [AuthenticationMiddleware(apiKey: apiKey), SubmitResponseMiddleware()]
     )
     return (try Nexus(network: .preprod, apiKey: apiKey, client: client), transport)
 }
