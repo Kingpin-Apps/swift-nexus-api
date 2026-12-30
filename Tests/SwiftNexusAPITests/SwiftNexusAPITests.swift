@@ -106,4 +106,16 @@ struct DecodingTests {
         let response = try await api.client.submitTransaction(body: .applicationCbor(HTTPBody([0x84])))
         #expect(try response.badRequest.body.json.status == 400)
     }
+
+    @Test("A submit success that is not a transaction ID throws", arguments: [
+        #"{"error":"rejected"}"#, "null", "", "<html>maintenance</html>", "queued",
+        String(txId.dropLast()), txId + "00", String(repeating: "g", count: 64),
+    ])
+    func submitNotAnId(body: String) async throws {
+        let (api, _) = try mockClient(["submitTransaction": (200, body)])
+        await #expect(throws: (any Error).self) {
+            let response = try await api.client.submitTransaction(body: .applicationCbor(HTTPBody([0x84])))
+            _ = try response.ok.body.json
+        }
+    }
 }

@@ -68,8 +68,11 @@ extension AuthenticationMiddleware: ClientMiddleware {
 /// `POST /api/transactions/submit` declares a JSON string, but Nexus answers with the
 /// bare transaction ID (no quotes) under `Content-Type: application/json`. The
 /// generated client then fails with "not valid JSON" even though the transaction
-/// was submitted. This middleware quotes a bare success body. A body that is
-/// already a JSON string is passed through unchanged.
+/// was submitted. This middleware quotes a success body that is a bare transaction
+/// ID: 64 hexadecimal characters. Any other body is passed through unchanged, so an
+/// error object or an error page never comes back as a transaction ID.
+///
+/// Compare the returned ID with the ID of the transaction you signed.
 ///
 /// ``Nexus`` adds it for you. Add it yourself only when you build a `Client` directly.
 public struct SubmitResponseMiddleware: Sendable {
@@ -97,12 +100,21 @@ extension SubmitResponseMiddleware: ClientMiddleware {
 
         let text = try await String(collecting: responseBody, upTo: Self.maxBodyBytes)
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.hasPrefix("\"") else { return (response, HTTPBody(text)) }
+        guard Self.isTransactionID(trimmed), Self.isJSON(response) else { return (response, HTTPBody(text)) }
 
         let quoted = String(decoding: try JSONEncoder().encode(trimmed), as: UTF8.self)
         var fixed = response
         fixed.headerFields[.contentLength] = nil
         return (fixed, HTTPBody(quoted))
+    }
+
+    private static func isTransactionID(_ text: String) -> Bool {
+        text.utf8.count == 64 && text.allSatisfy { $0.isASCII && $0.isHexDigit }
+    }
+
+    /// Whether the generated client will read the body as JSON.
+    private static func isJSON(_ response: HTTPResponse) -> Bool {
+        response.headerFields[.contentType]?.lowercased().hasPrefix("application/json") ?? true
     }
 }
 
@@ -172,7 +184,7 @@ public struct Nexus: Sendable {
 
         self.client = client ?? Client(
             serverURL: serverURL,
-            transport: URLSessionTransport(),
+            transport: GuardedTransport(),
             middlewares: [AuthenticationMiddleware(apiKey: self.apiKey), SubmitResponseMiddleware()]
         )
     }
